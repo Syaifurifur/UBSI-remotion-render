@@ -1,0 +1,137 @@
+name: Render Video Reels UBSI (Remotion + Edge-TTS)
+
+on:
+  repository_dispatch:
+    types: [render-video]
+  workflow_dispatch:
+    inputs:
+      judul_topik:
+        description: "Judul Topik (untuk tes manual)"
+        required: false
+        default: "Penerimaan Mahasiswa Baru UBSI"
+      voiceover:
+        description: "Teks Voiceover (untuk tes manual)"
+        required: false
+        default: "Halo sobat UBSI! Pendaftaran mahasiswa baru gelombang terbaru sudah dibuka. Yuk raih masa depan cemerlang bersama Universitas Bina Sarana Informatika."
+
+jobs:
+  render-video:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Edge-TTS
+        run: pip install --no-cache-dir edge-tts
+
+      - name: Install dependencies Remotion
+        run: npm install
+
+      - name: Siapkan payload.json secara aman
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          CLIENT_PAYLOAD_JSON: ${{ toJson(github.event.client_payload) }}
+          MANUAL_JUDUL: ${{ github.event.inputs.judul_topik }}
+          MANUAL_VOICEOVER: ${{ github.event.inputs.voiceover }}
+          SECRET_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          python - << 'EOF'
+          import json, os
+
+          event_name = os.environ.get("EVENT_NAME", "")
+          raw_client = os.environ.get("CLIENT_PAYLOAD_JSON", "").strip()
+
+          if event_name == "repository_dispatch" and raw_client and raw_client != "null":
+              payload = json.loads(raw_client)
+          else:
+              payload = {
+                  "nama_kampus": "UBSI Kampus (Tes Manual)",
+                  "kota": "Indonesia",
+                  "judul_topik": os.environ.get("MANUAL_JUDUL") or "Penerimaan Mahasiswa Baru UBSI",
+                  "wa_pmb": "0812-0000-0000",
+                  "link_pmb": "https://pmbubsi.id",
+                  "telegram_chat_id": os.environ.get("SECRET_CHAT_ID", ""),
+                  "voice_gender": "wanita",
+                  "caption_ig": "Tes render video otomatis dari GitHub Actions.",
+                  "voiceover": os.environ.get("MANUAL_VOICEOVER") or "",
+                  "slides": [
+                      {
+                          "slide": 1,
+                          "judul_slide": os.environ.get("MANUAL_JUDUL") or "Info Kampus UBSI",
+                          "isi_slide": "Video ini dirender otomatis menggunakan Remotion + Edge-TTS di GitHub Actions."
+                      },
+                      {
+                          "slide": 2,
+                          "judul_slide": "Kuliah? BSI Aja!",
+                          "isi_slide": "Pilihan prodi unggulan siap menghadapi era industri digital."
+                      }
+                  ]
+              }
+
+          with open("payload.json", "w", encoding="utf-8") as f:
+              json.dump(payload, f, ensure_ascii=False, indent=2)
+          EOF
+
+      - name: Generate Voiceover & Props
+        run: python scripts/generate-audio.py
+
+      - name: Render Video MP4 dengan Remotion
+        run: |
+          mkdir -p out
+          npx remotion render src/index.ts UbsiReels out/video.mp4 --props=input-props.json
+
+      - name: Upload Artifact Video (Backup)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ubsi-reels-video
+          path: out/video.mp4
+          retention-days: 7
+
+      - name: Kirim Video MP4 ke Telegram Kepala Kampus
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          FALLBACK_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          python - << 'EOF'
+          import json, os, subprocess, sys
+
+          token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+          if not token:
+              print("TELEGRAM_BOT_TOKEN belum diset di GitHub Secrets. Video tersimpan sebagai Artifact.")
+              sys.exit(0)
+
+          payload = json.loads(open("payload.json", encoding="utf-8").read())
+          chat_id = str(payload.get("telegram_chat_id") or os.environ.get("FALLBACK_CHAT_ID") or "").strip()
+          if not chat_id or chat_id.startswith("[ISI"):
+              print("telegram_chat_id kosong/belum diisi. Video tersimpan sebagai Artifact.")
+              sys.exit(0)
+
+          judul = str(payload.get("judul_topik") or "Video Reels UBSI")
+          kampus = str(payload.get("nama_kampus") or "UBSI")
+          caption = f"🎬 Video Reels Siap Review\n🏫 {kampus}\n📌 {judul}\n\n(Dirender gratis via Remotion + Edge-TTS di GitHub Actions)"[:1000]
+
+          res = subprocess.run(
+              [
+                  "curl", "-sS", "-X", "POST",
+                  f"https://api.telegram.org/bot{token}/sendVideo",
+                  "-F", f"chat_id={chat_id}",
+                  "-F", "video=@out/video.mp4",
+                  "-F", f"caption={caption}"
+              ],
+              capture_output=True,
+              text=True,
+              check=True,
+          )
+          print("Respon Telegram:", res.stdout)
+          EOF

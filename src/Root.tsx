@@ -15,7 +15,7 @@ const defaultProps: DarkExplainerProps = {
   hasAudio: false,
   hasBgm: false,
   hasSfx: false,
-  hasCustomMascot: false,
+  hasCustomMascot: true,
   totalDurationInFrames: 24 * FPS,
   scenes: [
     {

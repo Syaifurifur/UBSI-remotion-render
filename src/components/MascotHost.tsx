@@ -28,15 +28,18 @@ export const MascotHost: React.FC<MascotHostProps> = ({
 
   if (hasCustomMascot) {
     const poseFile = `mascot/${pose}.png`;
+    const speakTilt = isSpeaking ? Math.sin(frame * 0.25) * 1.4 : 0;
+    const speakScale = isSpeaking ? 1 + Math.abs(Math.sin(frame * 0.4)) * 0.018 : 1;
     return (
       <div
         style={{
-          width: 390,
-          height: 500,
+          width: 400,
+          height: 510,
           display: 'flex',
           alignItems: 'flex-end',
           justifyContent: 'center',
-          transform: `translateY(${breatheY + speakBounce}px)`,
+          transform: `translateY(${breatheY + speakBounce}px) rotate(${speakTilt}deg) scale(${speakScale})`,
+          transformOrigin: 'bottom center',
         }}
       >
         <Img

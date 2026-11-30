@@ -75,6 +75,8 @@ jobs:
                           "mascot_pose": "wave",
                           "spoken_text": manual_vo,
                           "items": [manual_judul, "Fleksibel", "Blended Learning"],
+                          "icon": "lucide:graduation-cap",
+                          "item_icons": ["lucide:graduation-cap", "lucide:calendar-clock", "lucide:laptop"],
                           "badge_text": "JANGAN SALAH PILIH"
                       },
                       {
@@ -88,7 +90,9 @@ jobs:
                               "Jadwal Jumat Sore & Sabtu",
                               "Sistem Blended Learning",
                               "Terakreditasi Unggul"
-                          ]
+                          ],
+                          "icon": "lucide:layers",
+                          "item_icons": ["lucide:calendar-clock", "lucide:laptop", "lucide:award"]
                       },
                       {
                           "category": "CARA BELAJAR",
@@ -98,6 +102,8 @@ jobs:
                           "mascot_pose": "think",
                           "spoken_text": "Kombinasi kuliah tatap muka di kampus dan kelas online membuat waktumu lebih efisien.",
                           "items": ["Tatap Muka", "Kelas Online", "Fleksibel", "Ijazah Resmi", "Biaya Cicil"],
+                          "icon": "lucide:cpu",
+                          "item_icons": ["lucide:building-2", "lucide:laptop", "lucide:zap", "lucide:award", "lucide:wallet"],
                           "badge_text": "BLENDED LEARNING"
                       },
                       {
@@ -105,7 +111,7 @@ jobs:
                           "headline_white": "SIAP DAFTAR",
                           "headline_accent": "SEKARANG?",
                           "archetype": "checklist_cta",
-                          "mascot_pose": "happy",
+                          "mascot_pose": "thumbsup",
                           "spoken_text": "Pastikan semua keunggulan ini sesuai kebutuhanmu, lalu klik daftar sekarang.",
                           "items": [
                               "Lulusan SMA/SMK atau Transfer D3",
@@ -113,6 +119,8 @@ jobs:
                               "Biaya kuliah bisa dicicil",
                               "Konsultasi gratis via WhatsApp"
                           ],
+                          "icon": "lucide:clipboard-check",
+                          "item_icons": ["lucide:graduation-cap", "lucide:briefcase", "lucide:wallet", "logos:whatsapp-icon"],
                           "cta_button": "DAFTAR SEKARANG"
                       },
                       {
@@ -123,6 +131,8 @@ jobs:
                           "mascot_pose": "wave",
                           "spoken_text": "Follow akun ini dan hubungi admin P M B kampus sekarang juga!",
                           "items": ["Info PMB Resmi"],
+                          "icon": "lucide:graduation-cap",
+                          "item_icons": ["logos:whatsapp-icon"],
                           "cta_button": "Ikuti & Simpan"
                       }
                   ]

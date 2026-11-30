@@ -4,9 +4,11 @@ import math
 import re
 import struct
 import subprocess
+import urllib.parse
+import urllib.request
 import wave
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import edge_tts
 
@@ -18,6 +20,7 @@ except ImportError:
 FPS = 30
 PAYLOAD_PATH = Path("payload.json")
 PUBLIC_DIR = Path("public")
+ICONS_DIR = PUBLIC_DIR / "icons"
 TMP_AUDIO_DIR = Path("tmp_audio")
 AUDIO_PATH = PUBLIC_DIR / "voiceover.mp3"
 PROPS_PATH = Path("input-props.json")
@@ -29,9 +32,115 @@ POSE_BY_ARCHETYPE = {
     "step_flow": "point",
     "code_terminal": "think",
     "waveform": "point",
-    "checklist_cta": "happy",
-    "follow_outro": "wave",
+    "checklist_cta": "thumbsup",
+    "follow_outro": "happy",
 }
+
+MONOCHROME_PREFIXES = {
+    "lucide",
+    "mdi",
+    "tabler",
+    "ph",
+    "ri",
+    "heroicons",
+    "feather",
+    "bi",
+    "solar",
+    "mingcute",
+}
+
+KEYWORD_ICON_RULES: List[Tuple[Tuple[str, ...], str]] = [
+    (("whatsapp", "wa ", "wa:", "chat", "hubungi"), "logos:whatsapp-icon"),
+    (("instagram", "ig ", "@", "follow", "ikuti"), "skill-icons:instagram"),
+    (("youtube", "video", "reels", "tiktok"), "logos:youtube-icon"),
+    (("jadwal", "hari", "jumat", "sabtu", "minggu", "tanggal", "waktu", "jam"), "lucide:calendar-clock"),
+    (("online", "daring", "laptop", "komputer", "digital", "blended", "web", "link"), "lucide:laptop"),
+    (("tatap muka", "kampus", "gedung", "lokasi", "kelas", "ruang"), "lucide:building-2"),
+    (("kerja", "karier", "karir", "karyawan", "profesional", "kantor", "bisnis"), "lucide:briefcase"),
+    (("kuliah", "sarjana", "wisuda", "lulusan", "sma", "smk", "d3", "s1", "s2", "prodi", "jurusan"), "lucide:graduation-cap"),
+    (("biaya", "cicil", "cicilan", "bayar", "beasiswa", "gratis", "promo", "diskon"), "lucide:wallet"),
+    (("unggul", "akreditasi", "prestasi", "juara", "penghargaan", "sertifikat", "resmi"), "lucide:award"),
+    (("daftar", "pendaftaran", "formulir", "registrasi", "pmb"), "lucide:clipboard-check"),
+    (("aman", "terpercaya", "cek", "verifikasi", "valid", "syarat"), "lucide:shield-check"),
+    (("cepat", "kilat", "instan", "fleksibel", "mudah", "praktis", "efisien"), "lucide:zap"),
+    (("ai", "gemini", "otomatis", "robot", "sistem", "teknologi", "kode", "it"), "lucide:cpu"),
+    (("informasi", "pengumuman", "edaran", "berita", "info", "baca"), "lucide:megaphone"),
+    (("konsultasi", "tanya", "faq", "bantuan", "layanan"), "lucide:message-circle-question"),
+]
+
+_ICON_CACHE: Dict[str, str] = {}
+
+
+def infer_icon_from_text(text: str, default_icon: str = "lucide:sparkles") -> str:
+    """Memilih Iconify ID otomatis berdasarkan kata kunci dalam kalimat Bahasa Indonesia."""
+    lower = f" {str(text or '').lower()} "
+    for keywords, icon_id in KEYWORD_ICON_RULES:
+        if any(kw in lower for kw in keywords):
+            return icon_id
+    return default_icon
+
+
+def download_iconify_svg(
+    icon_id: str,
+    color_hex: str = "22D3EE",
+    fallback_text: str = "",
+) -> str:
+    """Mengunduh ikon SVG dari Iconify API ke public/icons/ dan mengembalikan path relatif Remotion."""
+    ICONS_DIR.mkdir(parents=True, exist_ok=True)
+    candidates: List[str] = []
+
+    cleaned_id = str(icon_id or "").strip()
+    if cleaned_id and (":" in cleaned_id or "/" in cleaned_id):
+        candidates.append(cleaned_id.replace("/", ":"))
+
+    inferred = infer_icon_from_text(fallback_text)
+    if inferred not in candidates:
+        candidates.append(inferred)
+
+    if "lucide:sparkles" not in candidates:
+        candidates.append("lucide:sparkles")
+
+    clean_color = color_hex.lstrip("#").upper()
+
+    for candidate in candidates:
+        if ":" not in candidate:
+            continue
+        prefix, name = candidate.split(":", 1)
+        prefix = re.sub(r"[^a-zA-Z0-9_-]", "", prefix)
+        name = re.sub(r"[^a-zA-Z0-9_-]", "", name)
+        if not prefix or not name:
+            continue
+
+        is_mono = prefix.lower() in MONOCHROME_PREFIXES
+        cache_key = f"{prefix}:{name}:{clean_color if is_mono else 'orig'}"
+        if cache_key in _ICON_CACHE:
+            return _ICON_CACHE[cache_key]
+
+        filename = f"{prefix}_{name}_{clean_color if is_mono else 'orig'}.svg"
+        target_path = ICONS_DIR / filename
+        rel_path = f"icons/{filename}"
+
+        if target_path.exists() and target_path.stat().st_size > 20:
+            _ICON_CACHE[cache_key] = rel_path
+            return rel_path
+
+        url = f"https://api.iconify.design/{prefix}/{name}.svg"
+        if is_mono:
+            url += "?" + urllib.parse.urlencode({"color": f"#{clean_color}"})
+
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "UBSI-Remotion-Renderer/1.0"})
+            with urllib.request.urlopen(req, timeout=8) as resp:
+                svg_bytes = resp.read()
+                svg_text = svg_bytes.decode("utf-8", errors="ignore")
+                if "<svg" in svg_text.lower():
+                    target_path.write_bytes(svg_bytes)
+                    _ICON_CACHE[cache_key] = rel_path
+                    return rel_path
+        except Exception as exc:
+            print(f"Peringatan gagal unduh ikon {candidate}: {exc}")
+
+    return ""
 
 
 def measure_audio_seconds(audio_file: Path) -> float:
@@ -95,7 +204,7 @@ def build_scenes_from_payload(payload: Dict[str, Any]) -> List[Dict[str, Any]]:
             if arch not in POSE_BY_ARCHETYPE:
                 arch = "pipeline"
             pose = str(sc.get("mascot_pose") or POSE_BY_ARCHETYPE.get(arch, "point"))
-            if pose not in ("idle", "wave", "point", "happy", "think"):
+            if pose not in ("idle", "wave", "point", "happy", "think", "thumbsup"):
                 pose = "point"
 
             is_step = arch not in ("hook", "follow_outro") and step_scenes_count > 1
@@ -105,6 +214,30 @@ def build_scenes_from_payload(payload: Dict[str, Any]) -> List[Dict[str, Any]]:
             items = sc.get("items") or []
             if not isinstance(items, list):
                 items = [str(items)]
+            clean_items = [str(x) for x in items if str(x).strip()]
+
+            raw_item_icons = sc.get("item_icons") or []
+            if not isinstance(raw_item_icons, list):
+                raw_item_icons = []
+
+            headline_combo = f"{sc.get('headline_white', '')} {sc.get('headline_accent', '')} {sc.get('spoken_text', '')}"
+            main_icon_id = str(sc.get("icon") or "").strip() or infer_icon_from_text(headline_combo)
+
+            main_color = "FFFFFF" if arch == "follow_outro" else "22D3EE"
+            main_icon_path = download_iconify_svg(main_icon_id, color_hex=main_color, fallback_text=headline_combo)
+
+            item_icon_paths: List[str] = []
+            for i_idx, item_txt in enumerate(clean_items):
+                req_icon = str(raw_item_icons[i_idx]).strip() if i_idx < len(raw_item_icons) else ""
+                item_color = "22C55E" if arch == "checklist_cta" else ("FACC15" if arch == "waveform" else "22D3EE")
+                item_icon_paths.append(
+                    download_iconify_svg(req_icon, color_hex=item_color, fallback_text=item_txt)
+                )
+
+            if arch == "follow_outro" and len(item_icon_paths) == 0:
+                item_icon_paths.append(
+                    download_iconify_svg("logos:whatsapp-icon", color_hex="22D3EE", fallback_text="whatsapp")
+                )
 
             normalized.append(
                 {
@@ -115,7 +248,9 @@ def build_scenes_from_payload(payload: Dict[str, Any]) -> List[Dict[str, Any]]:
                     "archetype": arch,
                     "mascot_pose": pose,
                     "spoken_text": str(sc.get("spoken_text") or "").strip(),
-                    "items": [str(x) for x in items if str(x).strip()],
+                    "items": clean_items,
+                    "icon": main_icon_path,
+                    "item_icons": item_icon_paths,
                     "badge_text": str(sc.get("badge_text") or "").strip(),
                     "cta_button": str(sc.get("cta_button") or "").strip(),
                     "step_number": step_counter if is_step else None,
@@ -143,6 +278,7 @@ def build_scenes_from_payload(payload: Dict[str, Any]) -> List[Dict[str, Any]]:
     fallback_chunks = [s.strip() for s in re.split(r"(?<=[.!?])\s+", voiceover) if s.strip()] if voiceover else []
 
     h_white, h_accent = split_two_line_headline(slides[0].get("judul_slide") or judul_topik)
+    hook_item = str(slides[0].get("isi_slide") or judul_topik)
     scenes: List[Dict[str, Any]] = [
         {
             "id": "scene-1",
@@ -152,7 +288,9 @@ def build_scenes_from_payload(payload: Dict[str, Any]) -> List[Dict[str, Any]]:
             "archetype": "hook",
             "mascot_pose": "wave",
             "spoken_text": fallback_chunks[0] if fallback_chunks else f"{slides[0].get('judul_slide', '')}. {slides[0].get('isi_slide', '')}",
-            "items": [str(slides[0].get("isi_slide") or judul_topik)],
+            "items": [hook_item],
+            "icon": download_iconify_svg("", "22D3EE", f"{judul_topik} {hook_item}"),
+            "item_icons": [download_iconify_svg("", "22D3EE", hook_item)],
             "badge_text": "INFO PENTING KAMPUS",
             "cta_button": "",
             "step_number": None,
@@ -162,6 +300,7 @@ def build_scenes_from_payload(payload: Dict[str, Any]) -> List[Dict[str, Any]]:
 
     mid_slides = slides[1:-1] if len(slides) > 2 else slides[1:]
     if mid_slides:
+        mid_items = [str(s.get("judul_slide") or s.get("isi_slide") or "") for s in mid_slides[:5]]
         scenes.append(
             {
                 "id": "scene-2",
@@ -173,7 +312,9 @@ def build_scenes_from_payload(payload: Dict[str, Any]) -> List[Dict[str, Any]]:
                 "spoken_text": " ".join(fallback_chunks[1:-1]) if len(fallback_chunks) > 2 else ". ".join(
                     f"{s.get('judul_slide', '')}. {s.get('isi_slide', '')}" for s in mid_slides
                 ),
-                "items": [str(s.get("judul_slide") or s.get("isi_slide") or "") for s in mid_slides[:5]],
+                "items": mid_items,
+                "icon": download_iconify_svg("lucide:layers", "22D3EE", judul_topik),
+                "item_icons": [download_iconify_svg("", "22D3EE", it) for it in mid_items],
                 "badge_text": "",
                 "cta_button": "",
                 "step_number": 1,
@@ -192,6 +333,8 @@ def build_scenes_from_payload(payload: Dict[str, Any]) -> List[Dict[str, Any]]:
             "mascot_pose": "happy",
             "spoken_text": fallback_chunks[-1] if len(fallback_chunks) > 1 else f"{last_slide.get('judul_slide', '')}. {last_slide.get('isi_slide', '')}",
             "items": [str(last_slide.get("isi_slide") or "Hubungi PMB Kampus")],
+            "icon": download_iconify_svg("lucide:graduation-cap", "FFFFFF", "UBSI"),
+            "item_icons": [download_iconify_svg("logos:whatsapp-icon", "22D3EE", "whatsapp")],
             "badge_text": "",
             "cta_button": "Daftar Sekarang",
             "step_number": None,
@@ -289,10 +432,10 @@ def generate_procedural_audio_assets() -> Tuple[bool, bool]:
         dur_s = 8.0
         n_samples = int(sr * dur_s)
         chords = [
-            (220.0, 261.63, 329.63),  # Am
-            (174.61, 220.0, 261.63),  # F
-            (130.81, 196.0, 261.63),  # C
-            (196.0, 246.94, 293.66),  # G
+            (220.0, 261.63, 329.63),
+            (174.61, 220.0, 261.63),
+            (130.81, 196.0, 261.63),
+            (196.0, 246.94, 293.66),
         ]
         bgm_samples: List[float] = []
         for i in range(n_samples):
@@ -334,6 +477,7 @@ def generate_procedural_audio_assets() -> Tuple[bool, bool]:
 
 def main() -> None:
     PUBLIC_DIR.mkdir(parents=True, exist_ok=True)
+    ICONS_DIR.mkdir(parents=True, exist_ok=True)
     TMP_AUDIO_DIR.mkdir(parents=True, exist_ok=True)
 
     if not PAYLOAD_PATH.exists():
@@ -374,8 +518,6 @@ def main() -> None:
         tail_pad_s = 1.6 if idx == len(scenes) - 1 else 0.15
         scene_frames = max(60, round((dur_s + tail_pad_s) * FPS))
 
-        # Sinkronkan kata-kata (WordBoundary) ke frame global
-        # Pakai teks tampilan (bukan "U B S I" hasil normalisasi) bila jumlah kata mirip
         display_tokens = [t for t in spoken_visual.split() if t.strip()]
         use_display = len(display_tokens) == len(word_events)
 
@@ -399,7 +541,7 @@ def main() -> None:
     has_bgm, has_sfx = generate_procedural_audio_assets()
 
     mascot_dir = PUBLIC_DIR / "mascot"
-    required_poses = ("idle.png", "wave.png", "point.png", "happy.png", "think.png")
+    required_poses = ("idle.png", "wave.png", "point.png", "happy.png", "think.png", "thumbsup.png")
     has_custom_mascot = all((mascot_dir / f).exists() for f in required_poses)
 
     total_frames = max(300, min(150 * FPS, global_frame_cursor))
@@ -421,8 +563,8 @@ def main() -> None:
 
     PROPS_PATH.write_text(json.dumps(props, ensure_ascii=False, indent=2), encoding="utf-8")
     print(
-        f"Sukses menyiapkan input-props.json (scenes={len(scenes)}, totalFrames={total_frames}, "
-        f"durasi={round(total_frames / FPS, 2)}s, hasAudio={has_audio}, customMascot={has_custom_mascot})"
+        f"Sukses menyiapkan input-props.json (scenes={len(scenes)}, icons={len(_ICON_CACHE)}, "
+        f"totalFrames={total_frames}, durasi={round(total_frames / FPS, 2)}s, hasAudio={has_audio})"
     )
 
 

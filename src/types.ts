@@ -7,7 +7,7 @@ export type SceneArchetype =
   | 'checklist_cta'
   | 'follow_outro';
 
-export type MascotPose = 'idle' | 'wave' | 'point' | 'happy' | 'think';
+export type MascotPose = 'idle' | 'wave' | 'point' | 'happy' | 'think' | 'thumbsup';
 
 export interface WordTiming {
   text: string;
@@ -24,6 +24,8 @@ export interface SceneData {
   mascot_pose: MascotPose;
   spoken_text: string;
   items: string[];
+  icon?: string;
+  item_icons?: string[];
   badge_text?: string;
   cta_button?: string;
   step_number?: number;

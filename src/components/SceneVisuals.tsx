@@ -1,6 +1,7 @@
 import React from 'react';
 import { interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
 import { SceneData } from '../types';
+import { DynamicIcon } from './DynamicIcon';
 
 interface SceneVisualsProps {
   scene: SceneData;
@@ -85,6 +86,7 @@ export const SceneVisuals: React.FC<SceneVisualsProps> = ({
   const { fps } = useVideoConfig();
   const dur = Math.max(30, scene.durationFrames);
   const items = scene.items && scene.items.length > 0 ? scene.items : [scene.headline_accent];
+  const itemIcons = Array.isArray(scene.item_icons) ? scene.item_icons : [];
 
   const pop = spring({
     frame,
@@ -129,45 +131,37 @@ export const SceneVisuals: React.FC<SceneVisualsProps> = ({
             <GearIcon size={82} color="#38BDF8" rotation={-gearRot * 1.2} />
           </div>
 
-          {/* Center Blueprint Monitor */}
+          {/* Center Blueprint Monitor with Dynamic Icon */}
           <div
             style={{
-              width: 390,
-              height: 270,
+              width: 400,
+              height: 280,
               borderRadius: 28,
               border: '3px solid #22D3EE',
-              backgroundColor: 'rgba(15, 23, 42, 0.85)',
+              backgroundColor: 'rgba(15, 23, 42, 0.88)',
               boxShadow: '0 0 50px rgba(34, 211, 238, 0.22)',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
               justifyContent: 'center',
               padding: 24,
-              gap: 16,
+              gap: 18,
             }}
           >
             <div
               style={{
-                width: 96,
-                height: 66,
-                borderRadius: 18,
-                backgroundColor: '#EF4444',
+                width: 108,
+                height: 108,
+                borderRadius: 24,
+                backgroundColor: 'rgba(34, 211, 238, 0.14)',
+                border: '2px solid rgba(34, 211, 238, 0.4)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                boxShadow: '0 10px 26px rgba(239, 68, 68, 0.45)',
+                boxShadow: '0 10px 26px rgba(34, 211, 238, 0.22)',
               }}
             >
-              <div
-                style={{
-                  width: 0,
-                  height: 0,
-                  borderTop: '14px solid transparent',
-                  borderBottom: '14px solid transparent',
-                  borderLeft: '24px solid #FFFFFF',
-                  marginLeft: 6,
-                }}
-              />
+              <DynamicIcon iconPath={scene.icon} size={64} color="#22D3EE" />
             </div>
             <div
               style={{
@@ -211,7 +205,7 @@ export const SceneVisuals: React.FC<SceneVisualsProps> = ({
           </div>
         </div>
 
-        {/* Bottom Summary Pills */}
+        {/* Bottom Summary Pills with Dynamic Icons */}
         {items.length > 1 ? (
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', justifyContent: 'center', marginTop: 10 }}>
             {items.slice(1, 4).map((it, idx) => (
@@ -225,9 +219,13 @@ export const SceneVisuals: React.FC<SceneVisualsProps> = ({
                   fontSize: 22,
                   fontWeight: 700,
                   color: '#67E8F9',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 10,
                 }}
               >
-                {it}
+                <DynamicIcon iconPath={itemIcons[idx + 1]} size={24} color="#67E8F9" />
+                <span>{it}</span>
               </div>
             ))}
           </div>
@@ -313,20 +311,35 @@ export const SceneVisuals: React.FC<SceneVisualsProps> = ({
               <div style={{ display: 'flex', alignItems: 'center', gap: 18, flex: 1 }}>
                 <div
                   style={{
-                    width: 44,
-                    height: 44,
+                    width: 48,
+                    height: 48,
                     borderRadius: 12,
-                    backgroundColor: isLit ? '#22D3EE' : '#263042',
-                    color: isLit ? '#06121E' : '#94A3B8',
+                    backgroundColor: isLit ? 'rgba(34, 211, 238, 0.16)' : '#263042',
+                    border: isLit ? '1.5px solid #22D3EE' : '1.5px solid transparent',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    fontSize: 22,
-                    fontWeight: 900,
                     flexShrink: 0,
                   }}
                 >
-                  {idx + 1}
+                  {itemIcons[idx] ? (
+                    <DynamicIcon
+                      iconPath={itemIcons[idx]}
+                      size={28}
+                      color={isLit ? '#06121E' : '#94A3B8'}
+                      fallbackLabel={String(idx + 1)}
+                    />
+                  ) : (
+                    <span
+                      style={{
+                        fontSize: 22,
+                        fontWeight: 900,
+                        color: isLit ? '#06121E' : '#94A3B8',
+                      }}
+                    >
+                      {idx + 1}
+                    </span>
+                  )}
                 </div>
                 <div
                   style={{
@@ -399,16 +412,24 @@ export const SceneVisuals: React.FC<SceneVisualsProps> = ({
                 transform: `scale(${pop})`,
               }}
             >
-              <span
-                style={{
-                  width: 14,
-                  height: 14,
-                  borderRadius: '50%',
-                  backgroundColor: idx === 0 ? '#EC4899' : '#818CF8',
-                  flexShrink: 0,
-                }}
-              />
-              {label}
+              {itemIcons[idx] ? (
+                <DynamicIcon
+                  iconPath={itemIcons[idx]}
+                  size={28}
+                  color={idx === 0 ? '#EC4899' : '#818CF8'}
+                />
+              ) : (
+                <span
+                  style={{
+                    width: 14,
+                    height: 14,
+                    borderRadius: '50%',
+                    backgroundColor: idx === 0 ? '#EC4899' : '#818CF8',
+                    flexShrink: 0,
+                  }}
+                />
+              )}
+              <span>{label}</span>
             </div>
           ))}
         </div>
@@ -434,15 +455,20 @@ export const SceneVisuals: React.FC<SceneVisualsProps> = ({
             backgroundColor: 'rgba(34, 211, 238, 0.08)',
             border: '2.5px dashed #22D3EE',
             borderRadius: 22,
-            padding: '26px 24px',
+            padding: '24px 24px',
             textAlign: 'center',
             boxShadow: '0 0 32px rgba(34, 211, 238, 0.14)',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: 8,
           }}
         >
+          <DynamicIcon iconPath={scene.icon} size={40} color="#22D3EE" />
           <div style={{ fontSize: 30, fontWeight: 900, color: '#FFFFFF', textTransform: 'uppercase' }}>
             {centerTitle}
           </div>
-          <div style={{ fontSize: 20, fontWeight: 600, color: '#94A3B8', marginTop: 6 }}>
+          <div style={{ fontSize: 20, fontWeight: 600, color: '#94A3B8' }}>
             {nama_kampus}
           </div>
         </div>
@@ -476,19 +502,22 @@ export const SceneVisuals: React.FC<SceneVisualsProps> = ({
               >
                 <div
                   style={{
-                    width: 48,
-                    height: 48,
+                    width: 52,
+                    height: 52,
                     borderRadius: '50%',
                     backgroundColor: `${c}22`,
                     color: c,
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    fontSize: 24,
-                    fontWeight: 900,
                   }}
                 >
-                  {idx + 1}
+                  <DynamicIcon
+                    iconPath={itemIcons[idx + 2]}
+                    size={28}
+                    color={c}
+                    fallbackLabel={String(idx + 1)}
+                  />
                 </div>
                 <div style={{ fontSize: 21, fontWeight: 700, color: '#F1F5F9', lineHeight: 1.25 }}>
                   {nodeText}
@@ -513,7 +542,6 @@ export const SceneVisuals: React.FC<SceneVisualsProps> = ({
 
     return (
       <div style={{ ...CARD_SURFACE, justifyContent: 'space-between', padding: '28px 28px' }}>
-        {/* Top Timeline Crossed Out Pill */}
         <div
           style={{
             backgroundColor: '#19202E',
@@ -525,9 +553,12 @@ export const SceneVisuals: React.FC<SceneVisualsProps> = ({
             border: '1px solid rgba(255,255,255,0.08)',
           }}
         >
-          <span style={{ fontSize: 21, fontWeight: 700, color: '#94A3B8' }}>
-            {scene.badge_text || 'RINGKASAN INFORMASI'}
-          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <DynamicIcon iconPath={scene.icon} size={26} color="#22D3EE" />
+            <span style={{ fontSize: 21, fontWeight: 700, color: '#94A3B8' }}>
+              {scene.badge_text || 'RINGKASAN INFORMASI'}
+            </span>
+          </div>
           <span
             style={{
               backgroundColor: '#22C55E',
@@ -623,7 +654,6 @@ export const SceneVisuals: React.FC<SceneVisualsProps> = ({
 
     return (
       <div style={{ ...CARD_SURFACE, justifyContent: 'space-between', padding: '32px 28px' }}>
-        {/* Header Badge */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div
             style={{
@@ -634,9 +664,13 @@ export const SceneVisuals: React.FC<SceneVisualsProps> = ({
               fontSize: 22,
               fontWeight: 800,
               color: '#FFFFFF',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 12,
             }}
           >
-            🎙 {scene.badge_text || 'POIN UTAMA'}
+            <DynamicIcon iconPath={scene.icon} size={26} color="#22D3EE" />
+            <span>{scene.badge_text || 'POIN UTAMA'}</span>
           </div>
           <div style={{ fontSize: 20, fontWeight: 700, color: '#22D3EE' }}>LIVE AUDIO</div>
         </div>
@@ -671,7 +705,7 @@ export const SceneVisuals: React.FC<SceneVisualsProps> = ({
           })}
         </div>
 
-        {/* Timestamp Highlight Rows */}
+        {/* Highlight Rows with Dynamic Icons */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {pointList.map((pt, idx) => (
             <div
@@ -686,16 +720,12 @@ export const SceneVisuals: React.FC<SceneVisualsProps> = ({
                 border: '1px solid rgba(255, 255, 255, 0.08)',
               }}
             >
-              <span
-                style={{
-                  color: '#FACC15',
-                  fontFamily: 'Consolas, monospace',
-                  fontSize: 20,
-                  fontWeight: 800,
-                }}
-              >
-                0{idx + 1}.
-              </span>
+              <DynamicIcon
+                iconPath={itemIcons[idx]}
+                size={26}
+                color="#FACC15"
+                fallbackLabel={`0${idx + 1}.`}
+              />
               <span style={{ fontSize: 23, fontWeight: 700, color: '#F1F5F9', lineHeight: 1.3 }}>
                 {pt}
               </span>
@@ -741,35 +771,41 @@ export const SceneVisuals: React.FC<SceneVisualsProps> = ({
                   padding: '18px 22px',
                   display: 'flex',
                   alignItems: 'center',
-                  gap: 18,
+                  justifyContent: 'space-between',
+                  gap: 16,
                 }}
               >
-                <div
-                  style={{
-                    width: 36,
-                    height: 36,
-                    borderRadius: 10,
-                    backgroundColor: isChecked ? '#22C55E' : '#263042',
-                    color: '#06121E',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: 22,
-                    fontWeight: 900,
-                    flexShrink: 0,
-                  }}
-                >
-                  {isChecked ? '✓' : ''}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 18, flex: 1 }}>
+                  <div
+                    style={{
+                      width: 36,
+                      height: 36,
+                      borderRadius: 10,
+                      backgroundColor: isChecked ? '#22C55E' : '#263042',
+                      color: '#06121E',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontSize: 22,
+                      fontWeight: 900,
+                      flexShrink: 0,
+                    }}
+                  >
+                    {isChecked ? '✓' : ''}
+                  </div>
+                  <div style={{ fontSize: 25, fontWeight: 700, color: '#FFFFFF', lineHeight: 1.25 }}>
+                    {item}
+                  </div>
                 </div>
-                <div style={{ fontSize: 25, fontWeight: 700, color: '#FFFFFF', lineHeight: 1.25 }}>
-                  {item}
-                </div>
+                {itemIcons[idx] ? (
+                  <DynamicIcon iconPath={itemIcons[idx]} size={28} color="#22C55E" />
+                ) : null}
               </div>
             );
           })}
         </div>
 
-        {/* Green CTA Button + Shield */}
+        {/* Green CTA Button */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 20, marginTop: 12 }}>
           <div
             style={{
@@ -810,7 +846,6 @@ export const SceneVisuals: React.FC<SceneVisualsProps> = ({
 
   return (
     <div style={{ ...CARD_SURFACE, justifyContent: 'space-between', padding: '36px 32px' }}>
-      {/* Campus Social Card */}
       <div
         style={{
           backgroundColor: '#161E2C',
@@ -838,7 +873,11 @@ export const SceneVisuals: React.FC<SceneVisualsProps> = ({
               flexShrink: 0,
             }}
           >
-            UBSI
+            {scene.icon ? (
+              <DynamicIcon iconPath={scene.icon} size={44} color="#FFFFFF" />
+            ) : (
+              'UBSI'
+            )}
           </div>
           <div style={{ flex: 1 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -883,7 +922,7 @@ export const SceneVisuals: React.FC<SceneVisualsProps> = ({
         </div>
       </div>
 
-      {/* Contact Info Footer */}
+      {/* Contact Info Footer with Dynamic Icon */}
       <div
         style={{
           backgroundColor: 'rgba(34, 211, 238, 0.08)',
@@ -891,15 +930,18 @@ export const SceneVisuals: React.FC<SceneVisualsProps> = ({
           borderRadius: 20,
           padding: '22px 26px',
           display: 'flex',
-          flexDirection: 'column',
-          gap: 8,
+          alignItems: 'center',
+          gap: 18,
         }}
       >
-        <div style={{ fontSize: 22, fontWeight: 800, color: '#FACC15' }}>
-          LINK PENDAFTARAN &amp; WHATSAPP PMB
-        </div>
-        <div style={{ fontSize: 26, fontWeight: 800, color: '#FFFFFF' }}>
-          WA: {wa_pmb || '-'} | {link_pmb || 'https://pmbubsi.id'}
+        <DynamicIcon iconPath={itemIcons[0]} size={40} color="#22D3EE" />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div style={{ fontSize: 22, fontWeight: 800, color: '#FACC15' }}>
+            LINK PENDAFTARAN &amp; WHATSAPP PMB
+          </div>
+          <div style={{ fontSize: 26, fontWeight: 800, color: '#FFFFFF' }}>
+            WA: {wa_pmb || '-'} | {link_pmb || 'https://pmbubsi.id'}
+          </div>
         </div>
       </div>
 

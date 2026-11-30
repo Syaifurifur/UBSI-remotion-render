@@ -2,270 +2,294 @@ import React from 'react';
 import {
   AbsoluteFill,
   Audio,
+  Sequence,
   interpolate,
-  spring,
   staticFile,
   useCurrentFrame,
   useVideoConfig,
 } from 'remotion';
+import { CaptionBox } from './components/CaptionBox';
+import { MascotHost } from './components/MascotHost';
+import { SceneVisuals } from './components/SceneVisuals';
+import { StepRail } from './components/StepRail';
+import { DarkExplainerProps, SceneData } from './types';
 
-export interface SlideItem {
-  slide?: number;
-  judul_slide: string;
-  isi_slide: string;
-  saran_desain?: string;
-}
-
-export interface UbsiReelsProps {
-  nama_kampus: string;
-  kota: string;
-  judul_topik: string;
-  wa_pmb: string;
-  link_pmb: string;
-  hasAudio: boolean;
-  durationInSeconds: number;
-  slides: SlideItem[];
-}
-
-export const UbsiReels: React.FC<UbsiReelsProps> = ({
+export const UbsiReels: React.FC<DarkExplainerProps> = ({
   nama_kampus,
   kota,
-  judul_topik,
   wa_pmb,
   link_pmb,
+  ig_handle,
   hasAudio,
-  slides,
+  hasBgm,
+  hasSfx,
+  hasCustomMascot,
+  scenes,
 }) => {
   const frame = useCurrentFrame();
-  const { fps, durationInFrames } = useVideoConfig();
+  const { durationInFrames } = useVideoConfig();
 
-  const safeSlides: SlideItem[] =
-    slides && slides.length > 0
-      ? slides
+  const safeScenes: SceneData[] =
+    scenes && scenes.length > 0
+      ? scenes
       : [
           {
-            slide: 1,
-            judul_slide: judul_topik || 'Informasi Kampus UBSI',
-            isi_slide: 'Simak informasi terbaru untuk mahasiswa dan calon mahasiswa UBSI.',
+            id: 'scene-1',
+            category: 'INFORMASI KAMPUS',
+            headline_white: 'KULIAH CERDAS',
+            headline_accent: 'MASA DEPAN CERAH',
+            archetype: 'hook',
+            mascot_pose: 'wave',
+            spoken_text: 'Informasi terbaru untuk mahasiswa dan calon mahasiswa UBSI.',
+            items: ['Penerimaan Mahasiswa Baru UBSI'],
+            startFrame: 0,
+            durationFrames: durationInFrames,
+            words: [],
           },
         ];
 
-  const framesPerSlide = Math.max(1, durationInFrames / safeSlides.length);
-  const currentSlideIndex = Math.min(
-    safeSlides.length - 1,
-    Math.floor(frame / framesPerSlide)
-  );
-  const slideLocalFrame = frame - currentSlideIndex * framesPerSlide;
-  const currentSlide = safeSlides[currentSlideIndex];
+  const activeScene =
+    safeScenes.find(
+      (s) => frame >= s.startFrame && frame < s.startFrame + s.durationFrames
+    ) || safeScenes[safeScenes.length - 1];
 
-  const cardEntrance = spring({
-    frame: slideLocalFrame,
-    fps,
-    config: {
-      damping: 14,
-      stiffness: 120,
-      mass: 0.8,
-    },
-  });
+  const isHook = activeScene.archetype === 'hook';
+  const accentColor = isHook ? '#FACC15' : '#22D3EE';
+  const showStepRail =
+    typeof activeScene.step_number === 'number' &&
+    typeof activeScene.total_steps === 'number' &&
+    activeScene.total_steps > 1;
 
-  const cardTranslateY = interpolate(cardEntrance, [0, 1], [60, 0]);
-  const cardOpacity = interpolate(slideLocalFrame, [0, 8], [0, 1], {
-    extrapolateLeft: 'clamp',
-    extrapolateRight: 'clamp',
-  });
+  const isSpeaking =
+    activeScene.words && activeScene.words.length > 0
+      ? activeScene.words.some(
+          (w) => frame >= w.startFrame && frame <= w.endFrame + 4
+        )
+      : frame < durationInFrames - 20;
 
-  const overallProgress = interpolate(frame, [0, durationInFrames], [0, 100], {
-    extrapolateLeft: 'clamp',
-    extrapolateRight: 'clamp',
-  });
+  const outroStart = Math.max(0, durationInFrames - 90);
+  const bgmVolume = (f: number) =>
+    interpolate(f, [outroStart, durationInFrames], [0.11, 0.22], {
+      extrapolateLeft: 'clamp',
+      extrapolateRight: 'clamp',
+    });
 
   return (
     <AbsoluteFill
       style={{
-        background: 'linear-gradient(155deg, #06183A 0%, #0D357A 52%, #1254B5 100%)',
+        backgroundColor: '#0B0F17',
+        backgroundImage:
+          'linear-gradient(rgba(255,255,255,0.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.035) 1px, transparent 1px)',
+        backgroundSize: '48px 48px',
+        fontFamily:
+          'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
         color: '#FFFFFF',
-        fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-        padding: '84px 64px',
+        padding: '64px 52px 48px 52px',
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
-        position: 'relative',
         overflow: 'hidden',
       }}
     >
-      {hasAudio ? <Audio src={staticFile('voiceover.mp3')} /> : null}
+      {/* Audio Layers */}
+      {hasAudio ? <Audio src={staticFile('voiceover.mp3')} volume={1} /> : null}
+      {hasBgm ? <Audio src={staticFile('bgm.wav')} loop volume={bgmVolume} /> : null}
 
-      {/* Dekorasi lingkaran aksen latar */}
+      {hasSfx
+        ? safeScenes.map((sc, idx) => {
+            const ctaFrame =
+              sc.archetype === 'checklist_cta'
+                ? sc.startFrame + Math.floor(sc.durationFrames * 0.68)
+                : sc.archetype === 'follow_outro'
+                  ? sc.startFrame + Math.floor(sc.durationFrames * 0.45)
+                  : -1;
+            return (
+              <React.Fragment key={`sfx-${sc.id}`}>
+                {idx > 0 ? (
+                  <Sequence from={sc.startFrame} durationInFrames={20}>
+                    <Audio src={staticFile('sfx-whoosh.wav')} volume={0.22} />
+                  </Sequence>
+                ) : null}
+                {ctaFrame >= 0 ? (
+                  <Sequence from={ctaFrame} durationInFrames={24}>
+                    <Audio src={staticFile('sfx-ding.wav')} volume={0.28} />
+                  </Sequence>
+                ) : null}
+              </React.Fragment>
+            );
+          })
+        : null}
+
+      {/* Subtle Ambient Corner Glows */}
       <div
         style={{
           position: 'absolute',
           top: -180,
           right: -140,
-          width: 560,
-          height: 560,
+          width: 580,
+          height: 580,
           borderRadius: '50%',
-          background: 'radial-gradient(circle, rgba(250, 204, 21, 0.22) 0%, rgba(250, 204, 21, 0) 70%)',
+          background:
+            'radial-gradient(circle, rgba(34, 211, 238, 0.13) 0%, rgba(34, 211, 238, 0) 70%)',
+          pointerEvents: 'none',
         }}
       />
       <div
         style={{
           position: 'absolute',
-          bottom: -200,
-          left: -160,
-          width: 620,
-          height: 620,
+          bottom: -160,
+          left: -140,
+          width: 540,
+          height: 540,
           borderRadius: '50%',
-          background: 'radial-gradient(circle, rgba(56, 189, 248, 0.22) 0%, rgba(56, 189, 248, 0) 70%)',
+          background:
+            'radial-gradient(circle, rgba(37, 99, 235, 0.14) 0%, rgba(37, 99, 235, 0) 70%)',
+          pointerEvents: 'none',
         }}
       />
 
-      {/* Header Identitas Kampus + Progress */}
+      {/* ZONA 1 & 2: TOP BAR + 2-TONE HEADLINE */}
       <div style={{ zIndex: 2 }}>
         <div
           style={{
             display: 'flex',
-            alignItems: 'center',
             justifyContent: 'space-between',
-            marginBottom: 28,
+            alignItems: 'center',
+            marginBottom: 18,
           }}
         >
           <div
             style={{
-              backgroundColor: 'rgba(255, 255, 255, 0.14)',
-              border: '1px solid rgba(255, 255, 255, 0.25)',
-              borderRadius: 999,
-              padding: '14px 28px',
-              fontSize: 28,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 10,
+              fontSize: 20,
+              fontWeight: 800,
+              letterSpacing: '0.1em',
+              color: accentColor,
+              textTransform: 'uppercase',
+            }}
+          >
+            <span
+              style={{
+                width: 12,
+                height: 12,
+                borderRadius: '50%',
+                backgroundColor: accentColor,
+                display: 'inline-block',
+              }}
+            />
+            {activeScene.category}
+          </div>
+
+          <div
+            style={{
+              fontSize: 19,
+              fontWeight: 800,
+              letterSpacing: '0.08em',
+              color: '#94A3B8',
+              textTransform: 'uppercase',
+            }}
+          >
+            {nama_kampus}
+          </div>
+        </div>
+
+        <div
+          style={{
+            fontSize: 74,
+            fontWeight: 900,
+            lineHeight: 1.04,
+            letterSpacing: '-0.02em',
+            textTransform: 'uppercase',
+          }}
+        >
+          <div style={{ color: '#FFFFFF' }}>{activeScene.headline_white}</div>
+          <div style={{ color: accentColor }}>{activeScene.headline_accent}</div>
+        </div>
+      </div>
+
+      {/* ZONA 3: INTERACTIVE VISUAL STAGE + STEP RAIL */}
+      <div
+        style={{
+          zIndex: 2,
+          height: 820,
+          display: 'flex',
+          gap: 20,
+          alignItems: 'stretch',
+        }}
+      >
+        {showStepRail ? (
+          <StepRail
+            currentStep={activeScene.step_number || 1}
+            totalSteps={activeScene.total_steps || 4}
+          />
+        ) : null}
+
+        <div style={{ flex: 1, position: 'relative' }}>
+          {safeScenes.map((sc) => (
+            <Sequence
+              key={sc.id}
+              from={sc.startFrame}
+              durationInFrames={sc.durationFrames}
+              layout="none"
+            >
+              <SceneVisuals
+                scene={sc}
+                nama_kampus={nama_kampus}
+                kota={kota}
+                wa_pmb={wa_pmb}
+                link_pmb={link_pmb}
+                ig_handle={ig_handle}
+              />
+            </Sequence>
+          ))}
+        </div>
+      </div>
+
+      {/* ZONA 4: BOTTOM SPLIT (MASCOT HOST + KARAOKE CAPTION BOX) */}
+      <div
+        style={{
+          zIndex: 2,
+          display: 'flex',
+          alignItems: 'flex-end',
+          justifyContent: 'space-between',
+          gap: 22,
+          height: 460,
+        }}
+      >
+        <MascotHost
+          pose={activeScene.mascot_pose}
+          isSpeaking={isSpeaking}
+          hasCustomMascot={hasCustomMascot}
+        />
+
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'flex-end',
+            gap: 14,
+            paddingBottom: 14,
+          }}
+        >
+          <CaptionBox
+            words={activeScene.words}
+            globalFrame={frame}
+            fallbackText={activeScene.spoken_text}
+          />
+          <div
+            style={{
+              fontSize: 18,
               fontWeight: 700,
-              letterSpacing: 0.4,
+              letterSpacing: '0.1em',
+              color: '#64748B',
+              textTransform: 'uppercase',
+              paddingRight: 8,
             }}
           >
             {nama_kampus} {kota ? `• ${kota}` : ''}
           </div>
-
-          <div
-            style={{
-              backgroundColor: '#FACC15',
-              color: '#0A1F44',
-              borderRadius: 999,
-              padding: '12px 26px',
-              fontSize: 26,
-              fontWeight: 800,
-            }}
-          >
-            {currentSlideIndex + 1} / {safeSlides.length}
-          </div>
-        </div>
-
-        {/* Progress Bar */}
-        <div
-          style={{
-            width: '100%',
-            height: 10,
-            borderRadius: 999,
-            backgroundColor: 'rgba(255, 255, 255, 0.2)',
-            overflow: 'hidden',
-            marginBottom: 28,
-          }}
-        >
-          <div
-            style={{
-              width: `${overallProgress}%`,
-              height: '100%',
-              backgroundColor: '#FACC15',
-              borderRadius: 999,
-            }}
-          />
-        </div>
-
-        {/* Topik Utama */}
-        <div
-          style={{
-            fontSize: 30,
-            fontWeight: 600,
-            color: '#BAE6FD',
-            lineHeight: 1.35,
-          }}
-        >
-          {judul_topik}
-        </div>
-      </div>
-
-      {/* Kartu Konten Slide Aktif */}
-      <div
-        style={{
-          zIndex: 2,
-          transform: `translateY(${cardTranslateY}px)`,
-          opacity: cardOpacity,
-          backgroundColor: 'rgba(255, 255, 255, 0.97)',
-          color: '#0F172A',
-          borderRadius: 42,
-          padding: '64px 56px',
-          boxShadow: '0 30px 80px rgba(0, 0, 0, 0.35)',
-          borderTop: '14px solid #FACC15',
-        }}
-      >
-        <div
-          style={{
-            display: 'inline-block',
-            backgroundColor: '#E0F2FE',
-            color: '#0369A1',
-            fontSize: 24,
-            fontWeight: 800,
-            padding: '10px 22px',
-            borderRadius: 999,
-            marginBottom: 28,
-            textTransform: 'uppercase',
-            letterSpacing: 1,
-          }}
-        >
-          Poin {currentSlideIndex + 1}
-        </div>
-
-        <h1
-          style={{
-            margin: 0,
-            marginBottom: 28,
-            fontSize: 58,
-            lineHeight: 1.18,
-            fontWeight: 800,
-            color: '#0B2457',
-          }}
-        >
-          {currentSlide.judul_slide}
-        </h1>
-
-        <p
-          style={{
-            margin: 0,
-            fontSize: 38,
-            lineHeight: 1.48,
-            fontWeight: 500,
-            color: '#334155',
-          }}
-        >
-          {currentSlide.isi_slide}
-        </p>
-      </div>
-
-      {/* Footer CTA Kampus */}
-      <div
-        style={{
-          zIndex: 2,
-          backgroundColor: 'rgba(6, 24, 58, 0.72)',
-          border: '1px solid rgba(255, 255, 255, 0.2)',
-          borderRadius: 30,
-          padding: '30px 40px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 10,
-        }}
-      >
-        <div style={{ fontSize: 26, fontWeight: 700, color: '#FACC15' }}>
-          INFO PENDAFTARAN &amp; LAYANAN KAMPUS
-        </div>
-        <div style={{ fontSize: 30, fontWeight: 600, color: '#FFFFFF' }}>
-          WhatsApp: {wa_pmb || '-'} | {link_pmb || 'https://pmbubsi.id'}
         </div>
       </div>
     </AbsoluteFill>

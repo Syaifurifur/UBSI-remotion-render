@@ -8,11 +8,11 @@ on:
       judul_topik:
         description: "Judul Topik (untuk tes manual)"
         required: false
-        default: "Penerimaan Mahasiswa Baru UBSI"
+        default: "Kelas Karyawan UBSI"
       voiceover:
-        description: "Teks Voiceover (untuk tes manual)"
+        description: "Teks Voiceover Hook (untuk tes manual)"
         required: false
-        default: "Halo sobat UBSI! Pendaftaran mahasiswa baru gelombang terbaru sudah dibuka. Yuk raih masa depan cemerlang bersama Universitas Bina Sarana Informatika."
+        default: "Sibuk kerja tapi tetap ingin punya gelar sarjana? Di UBSI ada solusi kuliah fleksibel!"
 
 jobs:
   render-video:
@@ -32,8 +32,8 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install Edge-TTS
-        run: pip install --no-cache-dir edge-tts
+      - name: Install Edge-TTS & Mutagen
+        run: pip install --no-cache-dir edge-tts mutagen
 
       - name: Install dependencies Remotion
         run: npm install
@@ -55,26 +55,75 @@ jobs:
           if event_name == "repository_dispatch" and raw_client and raw_client != "null":
               payload = json.loads(raw_client)
           else:
+              manual_judul = os.environ.get("MANUAL_JUDUL") or "Kelas Karyawan UBSI"
+              manual_vo = os.environ.get("MANUAL_VOICEOVER") or "Sibuk kerja tapi tetap ingin punya gelar sarjana?"
               payload = {
-                  "nama_kampus": "UBSI Kampus (Tes Manual)",
-                  "kota": "Indonesia",
-                  "judul_topik": os.environ.get("MANUAL_JUDUL") or "Penerimaan Mahasiswa Baru UBSI",
-                  "wa_pmb": "0812-0000-0000",
+                  "nama_kampus": "UBSI Kampus Dewi Sartika B",
+                  "kota": "Jakarta Timur",
+                  "judul_topik": manual_judul,
+                  "wa_pmb": "0812-8275-0318",
                   "link_pmb": "https://pmbubsi.id",
+                  "ig_handle": "@kuliahbsiaja",
                   "telegram_chat_id": os.environ.get("SECRET_CHAT_ID", ""),
                   "voice_gender": "wanita",
-                  "caption_ig": "Tes render video otomatis dari GitHub Actions.",
-                  "voiceover": os.environ.get("MANUAL_VOICEOVER") or "",
-                  "slides": [
+                  "scenes": [
                       {
-                          "slide": 1,
-                          "judul_slide": os.environ.get("MANUAL_JUDUL") or "Info Kampus UBSI",
-                          "isi_slide": "Video ini dirender otomatis menggunakan Remotion + Edge-TTS di GitHub Actions."
+                          "category": "INFO KULIAH",
+                          "headline_white": "KERJA SAMBIL",
+                          "headline_accent": "KULIAH BISA?",
+                          "archetype": "hook",
+                          "mascot_pose": "wave",
+                          "spoken_text": manual_vo,
+                          "items": [manual_judul, "Fleksibel", "Blended Learning"],
+                          "badge_text": "JANGAN SALAH PILIH"
                       },
                       {
-                          "slide": 2,
-                          "judul_slide": "Kuliah? BSI Aja!",
-                          "isi_slide": "Pilihan prodi unggulan siap menghadapi era industri digital."
+                          "category": "KEUNGGULAN",
+                          "headline_white": "KENAPA PILIH",
+                          "headline_accent": "KELAS KARYAWAN?",
+                          "archetype": "pipeline",
+                          "mascot_pose": "point",
+                          "spoken_text": "Cukup tiga langkah mudah untuk kuliah sambil tetap fokus berkarier.",
+                          "items": [
+                              "Jadwal Jumat Sore & Sabtu",
+                              "Sistem Blended Learning",
+                              "Terakreditasi Unggul"
+                          ]
+                      },
+                      {
+                          "category": "CARA BELAJAR",
+                          "headline_white": "ALUR KULIAH",
+                          "headline_accent": "BLENDED LEARNING",
+                          "archetype": "step_flow",
+                          "mascot_pose": "think",
+                          "spoken_text": "Kombinasi kuliah tatap muka di kampus dan kelas online membuat waktumu lebih efisien.",
+                          "items": ["Tatap Muka", "Kelas Online", "Fleksibel", "Ijazah Resmi", "Biaya Cicil"],
+                          "badge_text": "BLENDED LEARNING"
+                      },
+                      {
+                          "category": "CEK SYARAT",
+                          "headline_white": "SIAP DAFTAR",
+                          "headline_accent": "SEKARANG?",
+                          "archetype": "checklist_cta",
+                          "mascot_pose": "happy",
+                          "spoken_text": "Pastikan semua keunggulan ini sesuai kebutuhanmu, lalu klik daftar sekarang.",
+                          "items": [
+                              "Lulusan SMA/SMK atau Transfer D3",
+                              "Waktu kerja tetap aman",
+                              "Biaya kuliah bisa dicicil",
+                              "Konsultasi gratis via WhatsApp"
+                          ],
+                          "cta_button": "DAFTAR SEKARANG"
+                      },
+                      {
+                          "category": "PENUTUP",
+                          "headline_white": "HUBUNGI",
+                          "headline_accent": "ADMIN PMB",
+                          "archetype": "follow_outro",
+                          "mascot_pose": "wave",
+                          "spoken_text": "Follow akun ini dan hubungi admin P M B kampus sekarang juga!",
+                          "items": ["Info PMB Resmi"],
+                          "cta_button": "Ikuti & Simpan"
                       }
                   ]
               }
@@ -83,7 +132,7 @@ jobs:
               json.dump(payload, f, ensure_ascii=False, indent=2)
           EOF
 
-      - name: Generate Voiceover & Props
+      - name: Generate Voiceover, Word Timings & Audio Assets
         run: python scripts/generate-audio.py
 
       - name: Render Video MP4 dengan Remotion
